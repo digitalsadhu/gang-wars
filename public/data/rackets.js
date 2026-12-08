@@ -5,6 +5,7 @@ export default {
   rackets: [
     {
       name: "Stronghold",
+      icon: "/images/icons/rackets/stronghold.svg",
       description: `
         Each time a gang from this faction wins a battle at this or a connected
         district, they can treat their faction's Influence Level at that district
@@ -14,6 +15,7 @@ export default {
     },
     {
       name: "Fortifications",
+      icon: "/images/icons/rackets/fortifications.svg",
       description: `
         Increase the Influence Level of this faction in this district
         by 1. The first time a rule would reduce the faction's Influence Level by 1, 
@@ -22,6 +24,7 @@ export default {
     },
     {
       name: "Smuggling Route",
+      icon: "/images/icons/rackets/smuggling-route.svg",
       description: `
         Once per campaign phase, a gang from this faction may use the Relocate
         operation to move to this district, even
@@ -30,6 +33,7 @@ export default {
     },
     {
       name: "Informant Network",
+      icon: "/images/icons/rackets/informant-network.svg",
       description: `
         During the Reveal Operations step, the faction that owns this racket may look at one
         opposing faction's selected operations before revealing their own and 1 player from that faction may
@@ -41,6 +45,7 @@ export default {
     },
     {
       name: "Fighting Pit",
+      icon: "/images/icons/rackets/fighting-pit.svg",
       description: `
         During any battle in this district, the faction owning this racket may
         add one basic fighter of up to 30 pts to their gang roster for that battle.
@@ -48,6 +53,7 @@ export default {
     },
     {
       name: "Toll Gate",
+      icon: "/images/icons/rackets/toll-gate.svg",
       description: `
         Enemy factions treat this district as not connected to adjacent districts
         for the purposes of declaring Turf War operations.
@@ -55,6 +61,7 @@ export default {
     },
     {
       name: "Safe House",
+      icon: "/images/icons/rackets/safe-house.svg",
       description: `
         When a gang from this faction loses a battle in this district,
         their controlling player may choose to have that gang 'go to

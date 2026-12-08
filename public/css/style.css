@@ -94,23 +94,45 @@ body {
   border: 2px solid;
 }
 
-/* Infrastructure markers */
-.infra-marker {
+/* Racket markers use the same faction badges as gangs, with white type symbols. */
+.leaflet-marker-icon.racket-marker {
+  width: 36px !important;
+  height: 36px !important;
+  border: 0;
+  background: transparent;
+}
+
+.racket-icon {
+  width: 36px;
+  height: 36px;
+  border: 2px solid;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
-  transition: transform 0.2s, filter 0.2s;
+  color: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 65%);
+  transition: transform 0.2s, box-shadow 0.2s;
 }
 
-.infra-marker:hover {
-  transform: scale(1.2);
-  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.7));
+.racket-marker:hover .racket-icon,
+.racket-marker:focus-visible .racket-icon {
+  transform: scale(1.15);
+  box-shadow: 0 0 10px rgb(255 255 255 / 50%);
 }
 
-.infra-marker svg {
-  width: 28px;
-  height: 28px;
+.racket-marker:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.racket-icon img,
+.racket-icon svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 50%));
 }
 
 

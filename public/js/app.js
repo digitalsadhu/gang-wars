@@ -1161,12 +1161,16 @@ function renderMarkers() {
         iconAnchor: [12, 12]
       });
     } else if (isRacket(marker)) {
-      // Racket marker
+      const racket = racketsData.find(racket => racket.name === marker.title);
+      const symbol = racket?.icon
+        ? `<img src="${escapeHtml(racket.icon)}" width="22" height="22" alt="" draggable="false">`
+        : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 10 10-10 10L2 12 12 2Z"/></svg>';
       icon = L.divIcon({
-        className: 'custom-marker',
-        html: `<div style="width: 20px; height: 20px; border-radius: 50%; background: ${colors.background}; border: 2px solid ${colors.border};"></div>`,
-        iconSize: [20, 20],
-        iconAnchor: [10, 10]
+        className: 'custom-marker racket-marker',
+        html: `<div class="racket-icon" style="background: ${colors.background}; border-color: ${colors.border};">${symbol}</div>`,
+        iconSize: [36, 36],
+        iconAnchor: [18, 18],
+        popupAnchor: [0, -18]
       });
     } else if (isTheatre(marker)) {
       // Theatre marker - hexagon shape
@@ -1189,6 +1193,13 @@ function renderMarkers() {
 
     const leafletMarker = L.marker([marker.y, marker.x], { icon })
       .addTo(markerLayer);
+
+    if (isRacket(marker)) {
+      const district = districtsData?.find(district => district.id === marker.districtId);
+      const label = [marker.title, faction, district?.name].filter(Boolean).join(' — ');
+      leafletMarker.getElement().title = label;
+      leafletMarker.getElement().setAttribute('aria-label', label);
+    }
 
     // Theatre markers open modal on click, others show popup
     if (isTheatre(marker)) {
