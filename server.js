@@ -87,10 +87,13 @@ app.get('/api/markers', (req, res) => {
 });
 
 // Add a new marker (protected)
-app.post('/api/markers', requireAuth, (req, res) => {
+app.post('/api/markers', requireAuth, async (req, res) => {
   try {
-    const { x, y, title, description, faction } = req.body;
+    const { x, y, title, description, faction, markerType, influenceLevel, districtId } = req.body;
+    const { validateInfluence } = await import('./public/js/influence.mjs');
     const data = JSON.parse(fs.readFileSync(MARKERS_FILE, 'utf8'));
+    const error = validateInfluence(req.body, data.markers);
+    if (error) return res.status(400).json({ error });
 
     const newMarker = {
       id: Date.now().toString(),
@@ -99,6 +102,9 @@ app.post('/api/markers', requireAuth, (req, res) => {
       title: title || 'Unnamed Gang',
       description: description || '',
       faction: faction || 'imperium',
+      markerType,
+      influenceLevel,
+      districtId,
       createdAt: new Date().toISOString()
     };
 
@@ -112,10 +118,11 @@ app.post('/api/markers', requireAuth, (req, res) => {
 });
 
 // Update a marker (protected)
-app.put('/api/markers/:id', requireAuth, (req, res) => {
+app.put('/api/markers/:id', requireAuth, async (req, res) => {
   try {
     const { id } = req.params;
     const updates = req.body;
+    const { validateInfluence } = await import('./public/js/influence.mjs');
     const data = JSON.parse(fs.readFileSync(MARKERS_FILE, 'utf8'));
 
     const index = data.markers.findIndex(m => m.id === id);
@@ -123,7 +130,10 @@ app.put('/api/markers/:id', requireAuth, (req, res) => {
       return res.status(404).json({ error: 'Marker not found' });
     }
 
-    data.markers[index] = { ...data.markers[index], ...updates };
+    const updatedMarker = { ...data.markers[index], ...updates, id };
+    const error = validateInfluence(updatedMarker, data.markers, id);
+    if (error) return res.status(400).json({ error });
+    data.markers[index] = updatedMarker;
     fs.writeFileSync(MARKERS_FILE, JSON.stringify(data, null, 2));
 
     res.json(data.markers[index]);

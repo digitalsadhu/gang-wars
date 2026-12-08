@@ -15,12 +15,13 @@ async function getMarkers() {
   const response = await fetch(JSONBIN_URL + '/latest', {
     headers: { 'X-Master-Key': JSONBIN_API_KEY }
   });
+  if (!response.ok) throw new Error('Failed to load markers');
   const data = await response.json();
   return data.record?.markers || [];
 }
 
 async function saveMarkers(markers) {
-  await fetch(JSONBIN_URL, {
+  const response = await fetch(JSONBIN_URL, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -28,6 +29,7 @@ async function saveMarkers(markers) {
     },
     body: JSON.stringify({ markers })
   });
+  if (!response.ok) throw new Error('Failed to save markers');
 }
 
 exports.handler = async (event, context) => {
@@ -69,7 +71,11 @@ exports.handler = async (event, context) => {
       }
 
       const updates = JSON.parse(event.body);
-      markers[index] = { ...markers[index], ...updates };
+      const updatedMarker = { ...markers[index], ...updates, id };
+      const { validateInfluence } = await import('../../public/js/influence.mjs');
+      const error = validateInfluence(updatedMarker, markers, id);
+      if (error) return { statusCode: 400, headers, body: JSON.stringify({ error }) };
+      markers[index] = updatedMarker;
       await saveMarkers(markers);
 
       return {

@@ -1,4 +1,5 @@
 // Vespator Star Map Application
+import { isInfluence, getInfluenceLevel, getInfluenceTotals, validateInfluence } from './influence.mjs';
 
 const IMAGE_PATH = '/images/hive-city.jpg';  // Now served from public/images/
 
@@ -28,6 +29,7 @@ const iconCache = {};
 
 let map;
 let markers = [];
+let markersLoadFailed = false;
 let markerLayer;
 let addMode = null; // null, 'gang', 'racket', 'influence', or 'theatre'
 let isAuthenticated = false;
@@ -249,11 +251,17 @@ function isRacketName(title) {
 async function loadMarkers() {
   try {
     const response = await fetch('/api/markers');
-    markers = await response.json();
+    if (!response.ok) throw new Error('Failed to load markers');
+    const loadedMarkers = await response.json();
+    if (!Array.isArray(loadedMarkers)) throw new Error('Invalid marker response');
+    markers = loadedMarkers;
+    markersLoadFailed = false;
     renderMarkers();
   } catch (error) {
+    markersLoadFailed = true;
     console.error('Failed to load markers:', error);
   }
+  if (document.getElementById('influence-totals-modal').open) renderInfluenceTotals();
 }
 
 // Load theatres data
@@ -1204,18 +1212,6 @@ function isRacket(marker) {
   return isRacketName(marker.title);
 }
 
-// Check if marker is influence
-function isInfluence(marker) {
-  if (marker.markerType === 'influence') return true;
-  // Legacy support for existing stored marker payloads
-  if (marker.markerType === 'power') return true;
-  // Fallback: check if title starts with either marker naming convention
-  return marker.title && (
-    marker.title.startsWith('Influence Level') ||
-    marker.title.startsWith('Power Level')
-  );
-}
-
 // Check if marker is theatre
 function isTheatre(marker) {
   if (marker.markerType === 'theatre') return true;
@@ -1227,17 +1223,6 @@ function isTheatre(marker) {
 function getTheatreByName(name) {
   if (!theatresData) return null;
   return theatresData.find(t => t.name === name);
-}
-
-function getInfluenceLevel(marker) {
-  if (marker.influenceLevel !== undefined) return marker.influenceLevel;
-  // Legacy support for existing stored marker payloads
-  if (marker.powerLevel !== undefined) return marker.powerLevel;
-  if (marker.title) {
-    const match = marker.title.match(/(?:Influence|Power) Level (\d)/);
-    if (match) return parseInt(match[1]);
-  }
-  return 0;
 }
 
 // Create popup HTML content
@@ -1261,9 +1246,11 @@ function createPopupContent(marker) {
 
   if (isPwr) {
     const influenceLevel = getInfluenceLevel(marker);
+    const district = districtsData?.find(district => district.id === marker.districtId);
     return `
       <div class="popup-title">Influence Level ${influenceLevel}</div>
       ${factionBadge}
+      <div class="popup-description">${district ? escapeHtml(district.name) : 'District not assigned — excluded from totals'}</div>
       <div class="popup-description influence-description">${INFLUENCE_DESCRIPTION.replace(/\n/g, '<br>')}</div>
       ${editButton}
     `;
@@ -1483,6 +1470,16 @@ function setupEventListeners() {
   document.getElementById('infra-type').addEventListener('change', updateInfraRuleDisplay);
 
   // Influence form
+  document.getElementById('influence-totals-btn').addEventListener('click', openInfluenceTotals);
+  document.getElementById('influence-totals-close-btn').addEventListener('click', () => {
+    document.getElementById('influence-totals-modal').close();
+  });
+  document.getElementById('influence-issues-list').addEventListener('click', event => {
+    const button = event.target.closest('[data-edit-influence]');
+    if (!button || !isAuthenticated) return;
+    document.getElementById('influence-totals-modal').close();
+    openInfluenceModal(button.dataset.editInfluence);
+  });
   document.getElementById('influence-form').addEventListener('submit', handleInfluenceSubmit);
   document.getElementById('influence-cancel-btn').addEventListener('click', closeInfluenceModal);
   document.getElementById('influence-delete-btn').addEventListener('click', handleInfluenceDelete);
@@ -1519,6 +1516,7 @@ function setupEventListeners() {
 
 // Handle Escape key to close modals
 function handleEscapeKey(e) {
+  if (document.getElementById('influence-totals-modal').open) return;
   if (e.key === 'Escape') {
     closeAllModals();
   }
@@ -1534,6 +1532,8 @@ function handleModalBackgroundClick(e) {
 
 // Close all open modals
 function closeAllModals({ updateUrl = true } = {}) {
+  const totalsModal = document.getElementById('influence-totals-modal');
+  if (totalsModal.open) totalsModal.close();
   document.querySelectorAll('.modal').forEach(modal => {
     modal.classList.add('hidden');
   });
@@ -1885,6 +1885,78 @@ window.editRacket = function(id) {
   openInfraModal(id);
 };
 
+async function openInfluenceTotals() {
+  closeAllModals();
+  const modal = document.getElementById('influence-totals-modal');
+  document.getElementById('influence-totals-summary').replaceChildren();
+  document.getElementById('influence-totals-tables').replaceChildren();
+  document.getElementById('influence-totals-issues').classList.add('hidden');
+  document.getElementById('influence-totals-status').textContent = 'Loading influence…';
+  modal.showModal();
+  await loadMarkers();
+}
+
+function renderInfluenceTotals() {
+  const summary = document.getElementById('influence-totals-summary');
+  const tables = document.getElementById('influence-totals-tables');
+  const issuesList = document.getElementById('influence-issues-list');
+  const status = document.getElementById('influence-totals-status');
+  summary.replaceChildren();
+  tables.replaceChildren();
+  issuesList.replaceChildren();
+  document.getElementById('influence-totals-issues').classList.add('hidden');
+  if (markersLoadFailed || !districtsData || !configData) {
+    status.textContent = 'Influence data could not be loaded. Close this window and try again.';
+    return;
+  }
+
+  const { factions, issues } = getInfluenceTotals(markers);
+  status.textContent = issues.length ? 'Some influence needs attention. Subtotals exclude the entries listed below.' : '';
+  for (const faction of factions) {
+    const colour = getFactionColors(faction.name).border;
+    const totalLabel = faction.incomplete ? 'Subtotal' : 'Total';
+    const card = document.createElement('div');
+    card.className = 'influence-summary-card';
+    card.style.borderTopColor = colour;
+    const name = document.createElement('span');
+    name.textContent = faction.name;
+    const total = document.createElement('strong');
+    total.textContent = `${totalLabel}: ${faction.total}`;
+    card.append(name, total);
+    summary.append(card);
+
+    const section = document.createElement('section');
+    section.className = 'influence-faction-table';
+    section.style.borderTopColor = colour;
+    const table = document.createElement('table');
+    // Only configured labels and validated numbers enter the table markup.
+    table.innerHTML = `
+      <caption>${escapeHtml(faction.name)}</caption>
+      <thead><tr><th scope="col">District</th><th scope="col">Influence</th></tr></thead>
+      <tbody>${faction.rows.map(row => `<tr><th scope="row">${escapeHtml(row.district.name)}</th><td>${row.conflict ? 'Conflict' : row.level}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><th scope="row">${totalLabel}</th><td>${faction.total}</td></tr></tfoot>`;
+    section.append(table);
+    tables.append(section);
+  }
+
+  document.getElementById('influence-totals-issues').classList.toggle('hidden', issues.length === 0);
+  for (const { marker, message } of issues) {
+    const item = document.createElement('li');
+    const description = document.createElement('span');
+    description.textContent = `${marker.faction || 'Unknown faction'} — ${marker.title || 'Influence marker'}: ${message}`;
+    item.append(description);
+    if (isAuthenticated) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-secondary btn-small';
+      button.dataset.editInfluence = marker.id;
+      button.textContent = 'Edit marker';
+      item.append(button);
+    }
+    issuesList.append(item);
+  }
+}
+
 // Influence modal
 function openInfluenceModal(markerId = null, x = null, y = null) {
   const modal = document.getElementById('influence-modal');
@@ -1893,6 +1965,12 @@ function openInfluenceModal(markerId = null, x = null, y = null) {
   const deleteBtn = document.getElementById('influence-delete-btn');
 
   form.reset();
+  document.getElementById('influence-error').classList.add('hidden');
+  const districtSelect = document.getElementById('influence-district');
+  districtSelect.replaceChildren(new Option('-- Select a District --', ''));
+  for (const district of districtsData || []) {
+    districtSelect.add(new Option(district.name, district.id));
+  }
 
   if (markerId) {
     const marker = markers.find(m => m.id === markerId);
@@ -1907,6 +1985,7 @@ function openInfluenceModal(markerId = null, x = null, y = null) {
     document.getElementById('influence-y').value = marker.y;
     document.getElementById('influence-level').value = influenceLevel;
     document.getElementById('influence-faction').value = marker.faction || 'imperium';
+    districtSelect.value = marker.districtId ?? '';
     deleteBtn.classList.remove('hidden');
   } else {
     title.textContent = 'Add Influence';
@@ -1916,7 +1995,19 @@ function openInfluenceModal(markerId = null, x = null, y = null) {
     deleteBtn.classList.add('hidden');
   }
 
+  const position = {
+    x: Number(document.getElementById('influence-x').value),
+    y: Number(document.getElementById('influence-y').value)
+  };
+  const nearest = (districtsData || []).filter(district => district.center).reduce((best, district) => {
+    const distance = Math.hypot(district.center.x - position.x, district.center.y - position.y);
+    return !best || distance < best.distance ? { district, distance } : best;
+  }, null);
+  document.getElementById('influence-district-hint').textContent = nearest
+    ? `Nearest district centre: ${nearest.district.name}. Confirm the correct district; moving a marker does not change its assignment.`
+    : 'Choose the district this influence belongs to.';
   modal.classList.remove('hidden');
+  districtSelect.focus();
 }
 
 function closeInfluenceModal() {
@@ -1935,8 +2026,20 @@ async function handleInfluenceSubmit(e) {
     title: `Influence Level ${influenceLevel}`,
     influenceLevel: influenceLevel,
     faction: document.getElementById('influence-faction').value,
+    districtId: Number(document.getElementById('influence-district').value),
     markerType: 'influence'
   };
+
+  const errorDiv = document.getElementById('influence-error');
+  const validationError = validateInfluence(data, markers, id || null);
+  if (validationError) {
+    errorDiv.textContent = validationError;
+    errorDiv.classList.remove('hidden');
+    return;
+  }
+  errorDiv.classList.add('hidden');
+  const saveButton = e.submitter || document.querySelector('#influence-form [type="submit"]');
+  saveButton.disabled = true;
 
   try {
     const url = id ? `/api/markers/${id}` : '/api/markers';
@@ -1956,10 +2059,18 @@ async function handleInfluenceSubmit(e) {
       return;
     }
 
+    if (!response.ok) {
+      const result = await response.json();
+      throw new Error(result.error || 'Failed to save influence. Please try again.');
+    }
     await loadMarkers();
     closeInfluenceModal();
   } catch (error) {
     console.error('Failed to save influence marker:', error);
+    errorDiv.textContent = error.message;
+    errorDiv.classList.remove('hidden');
+  } finally {
+    saveButton.disabled = false;
   }
 }
 
@@ -1981,10 +2092,14 @@ async function handleInfluenceDelete() {
       return;
     }
 
+    if (!response.ok) throw new Error('Failed to delete influence. Please try again.');
     await loadMarkers();
     closeInfluenceModal();
   } catch (error) {
     console.error('Failed to delete influence marker:', error);
+    const errorDiv = document.getElementById('influence-error');
+    errorDiv.textContent = error.message;
+    errorDiv.classList.remove('hidden');
   }
 }
 

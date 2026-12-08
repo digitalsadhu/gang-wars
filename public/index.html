@@ -122,6 +122,15 @@
           </select>
         </div>
 
+        <div class="form-group">
+          <label for="influence-district">District</label>
+          <select id="influence-district" required aria-describedby="influence-district-hint">
+            <option value="">-- Select a District --</option>
+          </select>
+          <p id="influence-district-hint" class="influence-hint"></p>
+        </div>
+        <div id="influence-error" class="error-message hidden" role="alert"></div>
+
         <div class="button-group">
           <button type="submit" class="btn btn-primary">Save</button>
           <button type="button" class="btn btn-secondary" id="influence-cancel-btn">Cancel</button>
@@ -287,8 +296,25 @@
     </div>
   </div>
 
+  <dialog id="influence-totals-modal" class="influence-totals-dialog" aria-labelledby="influence-totals-title" aria-describedby="influence-totals-description">
+    <div class="influence-totals-header">
+      <h2 id="influence-totals-title">Influence Totals</h2>
+      <button type="button" class="modal-close" id="influence-totals-close-btn" aria-label="Close influence totals" autofocus>&times;</button>
+    </div>
+    <p id="influence-totals-description">Each faction’s recorded influence across all districts.</p>
+    <div id="influence-totals-status" role="status"></div>
+    <div id="influence-totals-summary" class="influence-totals-grid"></div>
+    <div id="influence-totals-tables" class="influence-totals-grid"></div>
+    <section id="influence-totals-issues" class="influence-issues hidden" aria-labelledby="influence-issues-title">
+      <h3 id="influence-issues-title">Influence needing attention</h3>
+      <p>Unassigned, invalid, and duplicate entries are excluded. Subtotals are incomplete until these entries are resolved.</p>
+      <ul id="influence-issues-list"></ul>
+    </section>
+  </dialog>
+
   <!-- Reference Controls (left side) -->
   <div id="ref-controls">
+    <button id="influence-totals-btn" class="control-btn" aria-haspopup="dialog" aria-controls="influence-totals-modal">Influence Totals</button>
     <button id="operations-btn" class="control-btn">Operations</button>
     <button id="missions-btn" class="control-btn">Missions</button>
     <button id="phases-btn" class="control-btn">Phases</button>

@@ -90,8 +90,12 @@ exports.handler = async (event, context) => {
         };
       }
 
-      const { x, y, title, description, faction } = JSON.parse(event.body);
+      const payload = JSON.parse(event.body);
+      const { x, y, title, description, faction, markerType, influenceLevel, districtId } = payload;
       const markers = await getMarkers();
+      const { validateInfluence } = await import('../../public/js/influence.mjs');
+      const error = validateInfluence(payload, markers);
+      if (error) return { statusCode: 400, headers, body: JSON.stringify({ error }) };
 
       const newMarker = {
         id: Date.now().toString(),
@@ -100,6 +104,9 @@ exports.handler = async (event, context) => {
         title: title || 'Unnamed Gang',
         description: description || '',
         faction: faction || 'imperium',
+        markerType,
+        influenceLevel,
+        districtId,
         createdAt: new Date().toISOString()
       };
 
