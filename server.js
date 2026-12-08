@@ -163,7 +163,7 @@ app.delete('/api/markers/:id', requireAuth, (req, res) => {
 });
 
 // Reference modal deep-link routes (SPA entry)
-app.get(['/operations', '/missions', '/phases', '/rackets', '/events'], (req, res) => {
+app.get(['/operations', '/missions', '/phases', '/rackets', '/events', '/influence'], (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 

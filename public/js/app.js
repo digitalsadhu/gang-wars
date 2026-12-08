@@ -40,7 +40,7 @@ let districtsData = null;
 let districtLabelLayer;
 let campaignEventsData = null;
 let campaignMissionsData = null;
-const REFERENCE_ROUTE_PATHS = ['operations', 'missions', 'phases', 'rackets', 'events'];
+const REFERENCE_ROUTE_PATHS = ['operations', 'missions', 'phases', 'rackets', 'events', 'influence'];
 
 // Theatre navigation state (for cycling through district theatres)
 let currentDistrictTheatres = [];
@@ -1375,7 +1375,8 @@ function applyReferenceRouteFromUrl() {
     missions: openCampaignMissionsModal,
     phases: openPhasesModal,
     rackets: openRacketsReferenceModal,
-    events: openCampaignEventsModal
+    events: openCampaignEventsModal,
+    influence: openInfluenceTotals
   };
 
   const openRouteModal = routeOpeners[routeKey];
@@ -1484,14 +1485,20 @@ function setupEventListeners() {
   document.getElementById('infra-type').addEventListener('change', updateInfraRuleDisplay);
 
   // Influence form
-  document.getElementById('influence-totals-btn').addEventListener('click', openInfluenceTotals);
-  document.getElementById('influence-totals-close-btn').addEventListener('click', () => {
-    document.getElementById('influence-totals-modal').close();
+  document.getElementById('influence-totals-btn').addEventListener('click', event => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    openInfluenceTotals();
+  });
+  document.getElementById('influence-totals-close-btn').addEventListener('click', () => closeInfluenceTotals());
+  document.getElementById('influence-totals-modal').addEventListener('cancel', event => {
+    event.preventDefault();
+    closeInfluenceTotals();
   });
   document.getElementById('influence-issues-list').addEventListener('click', event => {
     const button = event.target.closest('[data-edit-influence]');
     if (!button || !isAuthenticated) return;
-    document.getElementById('influence-totals-modal').close();
+    closeInfluenceTotals();
     const marker = markers.find(marker => marker.id === button.dataset.editInfluence);
     if (marker && isInfluence(marker)) openInfluenceModal(marker.id);
     else if (marker) openInfraModal(marker.id);
@@ -1933,8 +1940,9 @@ window.editRacket = function(id) {
   openInfraModal(id);
 };
 
-async function openInfluenceTotals() {
-  closeAllModals();
+async function openInfluenceTotals({ updateUrl = true } = {}) {
+  closeAllModals({ updateUrl: false });
+  if (updateUrl) setReferenceRoutePath('/influence');
   const modal = document.getElementById('influence-totals-modal');
   document.getElementById('influence-totals-summary').replaceChildren();
   document.getElementById('influence-totals-tables').replaceChildren();
@@ -1942,6 +1950,13 @@ async function openInfluenceTotals() {
   document.getElementById('influence-totals-status').textContent = 'Loading influence…';
   modal.showModal();
   await loadMarkers();
+}
+
+function closeInfluenceTotals({ updateUrl = true } = {}) {
+  document.getElementById('influence-totals-modal').close();
+  if (updateUrl && getReferenceRouteKeyFromPath(window.location.pathname) === 'influence') {
+    clearReferenceRoutePath();
+  }
 }
 
 function renderInfluenceTotals() {

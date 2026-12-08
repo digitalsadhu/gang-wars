@@ -55,3 +55,8 @@
   from = "/events"
   to = "/index.html"
   status = 200
+
+[[redirects]]
+  from = "/influence"
+  to = "/index.html"
+  status = 200

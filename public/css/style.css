@@ -421,6 +421,11 @@ body {
   transition: all 0.2s;
 }
 
+a.control-btn {
+  text-decoration: none;
+  text-align: center;
+}
+
 .control-btn:hover {
   background: #2a2a4e;
   border-color: #4a90d9;
