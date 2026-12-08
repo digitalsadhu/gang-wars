@@ -147,3 +147,45 @@ test('legacy Fortifications can be assigned a district through an update', async
   assert.equal(stored()[0].districtId, 3);
   assert.equal(stored()[0].id, 'existing');
 });
+
+test('a second Stronghold is rejected even when the existing Stronghold is legacy data', async t => {
+  // Given a faction already owns a legacy Stronghold
+  const stored = mockStorage(t, [{ id: 'existing', title: 'Stronghold', faction }]);
+  // When a second Stronghold is created in another district
+  const response = await create(event('POST', { title: 'Stronghold', markerType: 'racket', faction, districtId: 2 }));
+  // Then the API enforces one Stronghold across the whole faction
+  assert.equal(response.statusCode, 400);
+  assert.match(JSON.parse(response.body).error, /Only one is allowed/);
+  assert.equal(stored().length, 1);
+});
+
+test('changing another racket to a second Stronghold is rejected', async t => {
+  // Given a faction already owns a Stronghold and a Safe House
+  const stored = mockStorage(t, [{ id: 'stronghold', title: 'Stronghold', markerType: 'racket', faction, districtId: 1 },
+    { id: 'existing', title: 'Safe House', markerType: 'racket', faction, districtId: 2 }]);
+  // When the Safe House is changed into another Stronghold
+  const response = await update(event('PUT', { title: 'Stronghold' }));
+  // Then the original racket is preserved
+  assert.equal(response.statusCode, 400);
+  assert.equal(stored()[1].title, 'Safe House');
+});
+
+test('editing a faction’s existing Stronghold is allowed', async t => {
+  // Given a faction owns a single Stronghold
+  const stored = mockStorage(t, [{ id: 'existing', title: 'Stronghold', markerType: 'racket', faction, districtId: 1 }]);
+  // When its district is updated
+  const response = await update(event('PUT', { districtId: 2 }));
+  // Then the same Stronghold is updated without a false duplicate error
+  assert.equal(response.statusCode, 200);
+  assert.equal(stored()[0].districtId, 2);
+});
+
+test('each faction may own its own Stronghold', async t => {
+  // Given Undergrid already owns a Stronghold
+  const stored = mockStorage(t, [{ id: 'existing', title: 'Stronghold', markerType: 'racket', faction, districtId: 1 }]);
+  // When Static Dominion creates its own Stronghold
+  const response = await create(event('POST', { title: 'Stronghold', markerType: 'racket', faction: 'Static Dominion', districtId: 1 }));
+  // Then both factions retain a Stronghold
+  assert.equal(response.statusCode, 201);
+  assert.equal(stored().length, 2);
+});

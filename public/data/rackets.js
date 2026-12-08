@@ -7,6 +7,9 @@ export default {
       name: "Stronghold",
       icon: "/images/icons/rackets/stronghold.svg",
       description: `
+        A faction with a Stronghold receives a Stronghold bonus of +3 to its
+        total influence, once per faction. This does not increase district Influence Levels.
+        A faction can only have one Stronghold at a time.
         Each time a gang from this faction wins a battle at this or a connected
         district, they can treat their faction's Influence Level at that district
         as 1 higher or lower than it actually is for the purposes of that

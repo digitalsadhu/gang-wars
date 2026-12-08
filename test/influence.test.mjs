@@ -46,9 +46,9 @@ test('excludes conflicting duplicate entries instead of inflating a faction tota
   assert.equal(result.issues.length, 2);
 });
 
-test('ignores gangs and rackets when calculating influence', () => {
+test('ignores gangs and rackets without influence bonuses when calculating influence', () => {
   // Given a gang and a racket sharing a faction with an influence marker
-  const markers = [influence(), { title: 'Stronghold', faction, districtId: 1 }, { title: 'William', faction }];
+  const markers = [influence(), { title: 'Safe House', faction, districtId: 1 }, { title: 'William', faction }];
   // When totals are calculated
   const result = getInfluenceTotals(markers);
   // Then only the influence marker contributes

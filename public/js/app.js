@@ -1847,7 +1847,7 @@ async function handleInfraSubmit(e) {
   };
 
   const errorDiv = document.getElementById('infra-error');
-  const validationError = validateRacket(data);
+  const validationError = validateRacket(data, markers, id || null);
   if (validationError) {
     errorDiv.textContent = validationError;
     errorDiv.classList.remove('hidden');
@@ -1959,7 +1959,7 @@ function renderInfluenceTotals() {
   }
 
   const { factions, issues } = getInfluenceTotals(markers);
-  status.textContent = issues.length ? 'Some influence needs attention. Subtotals exclude the entries listed below.' : '';
+  status.textContent = issues.length ? 'Some influence needs attention. Affected faction totals are shown as subtotals; see details below.' : '';
   for (const faction of factions) {
     const colour = getFactionColors(faction.name).border;
     const totalLabel = faction.incomplete ? 'Subtotal' : 'Total';
@@ -1970,7 +1970,9 @@ function renderInfluenceTotals() {
     name.textContent = faction.name;
     const total = document.createElement('strong');
     total.textContent = `${totalLabel}: ${faction.total}`;
-    card.append(name, total);
+    const breakdown = document.createElement('small');
+    breakdown.textContent = `${faction.districtTotal} district influence + ${faction.strongholdBonus} Stronghold bonus`;
+    card.append(name, total, breakdown);
     summary.append(card);
 
     const section = document.createElement('section');
@@ -1982,7 +1984,11 @@ function renderInfluenceTotals() {
       <caption>${escapeHtml(faction.name)}</caption>
       <thead><tr><th scope="col">District</th><th scope="col">Influence</th></tr></thead>
       <tbody>${faction.rows.map(row => `<tr><th scope="row">${escapeHtml(row.district.name)}</th><td>${row.conflict ? 'Conflict' : row.level}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><th scope="row">${totalLabel}</th><td>${faction.total}</td></tr></tfoot>`;
+      <tfoot>
+        <tr><th scope="row">District ${faction.incomplete ? 'subtotal' : 'total'}</th><td>${faction.districtTotal}</td></tr>
+        <tr><th scope="row">Stronghold bonus</th><td>+${faction.strongholdBonus}</td></tr>
+        <tr><th scope="row">${totalLabel}</th><td>${faction.total}</td></tr>
+      </tfoot>`;
     section.append(table);
     tables.append(section);
   }

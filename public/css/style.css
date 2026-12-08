@@ -1150,6 +1150,13 @@ body {
   font-size: 24px;
 }
 
+.influence-summary-card small {
+  display: block;
+  margin-top: 8px;
+  color: #bbb;
+  line-height: 1.5;
+}
+
 .influence-faction-table table {
   width: 100%;
   border-collapse: collapse;
@@ -1180,6 +1187,10 @@ body {
 .influence-faction-table tfoot { color: #fff; font-weight: bold; }
 .influence-faction-table tfoot th,
 .influence-faction-table tfoot td { border-bottom: 0; }
+.influence-faction-table tfoot tr:not(:last-child) { color: #bbb; font-weight: normal; }
+.influence-faction-table tfoot tr:not(:last-child) th { font-weight: normal; }
+.influence-faction-table tfoot tr:last-child th,
+.influence-faction-table tfoot tr:last-child td { border-top: 1px solid #555; }
 
 .influence-issues {
   margin-top: 24px;

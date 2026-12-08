@@ -92,7 +92,7 @@ app.post('/api/markers', requireAuth, async (req, res) => {
     const { x, y, title, description, faction, markerType, influenceLevel, districtId } = req.body;
     const { validateInfluence, validateRacket } = await import('./public/js/influence.mjs');
     const data = JSON.parse(fs.readFileSync(MARKERS_FILE, 'utf8'));
-    const error = validateInfluence(req.body, data.markers) || validateRacket(req.body);
+    const error = validateInfluence(req.body, data.markers) || validateRacket(req.body, data.markers);
     if (error) return res.status(400).json({ error });
 
     const newMarker = {
@@ -131,7 +131,7 @@ app.put('/api/markers/:id', requireAuth, async (req, res) => {
     }
 
     const updatedMarker = { ...data.markers[index], ...updates, id };
-    const error = validateInfluence(updatedMarker, data.markers, id) || validateRacket(updatedMarker);
+    const error = validateInfluence(updatedMarker, data.markers, id) || validateRacket(updatedMarker, data.markers, id);
     if (error) return res.status(400).json({ error });
     data.markers[index] = updatedMarker;
     fs.writeFileSync(MARKERS_FILE, JSON.stringify(data, null, 2));

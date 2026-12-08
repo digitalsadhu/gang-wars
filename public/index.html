@@ -311,13 +311,13 @@
       <h2 id="influence-totals-title">Influence Totals</h2>
       <button type="button" class="modal-close" id="influence-totals-close-btn" aria-label="Close influence totals" autofocus>&times;</button>
     </div>
-    <p id="influence-totals-description">Each faction’s influence across all districts, including +1 from its Fortifications in the same district. Maximum 4 per district.</p>
+    <p id="influence-totals-description">District influence includes +1 from friendly Fortifications, up to 4 per district. Each faction with a Stronghold also receives a +3 Stronghold bonus to its total.</p>
     <div id="influence-totals-status" role="status"></div>
     <div id="influence-totals-summary" class="influence-totals-grid"></div>
     <div id="influence-totals-tables" class="influence-totals-grid"></div>
     <section id="influence-totals-issues" class="influence-issues hidden" aria-labelledby="influence-issues-title">
       <h3 id="influence-issues-title">Influence needing attention</h3>
-      <p>Unassigned, invalid, and duplicate entries are excluded. Subtotals are incomplete until these entries are resolved.</p>
+      <p>District influence excludes unassigned, invalid, and duplicate influence entries. Stronghold bonuses count once per faction. Subtotals may be incomplete until the listed issues are resolved.</p>
       <ul id="influence-issues-list"></ul>
     </section>
   </dialog>

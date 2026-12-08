@@ -32,9 +32,20 @@ export function isFortifications(marker) {
     (!marker.markerType || marker.markerType === 'racket' || marker.markerType === 'infrastructure');
 }
 
-export function validateRacket(marker) {
-  if (marker.markerType !== 'racket' && marker.markerType !== 'infrastructure' && !isFortifications(marker)) return null;
-  return getDistrictAssignmentError(marker);
+function isStronghold(marker) {
+  return marker.title === 'Stronghold' &&
+    (!marker.markerType || marker.markerType === 'racket' || marker.markerType === 'infrastructure');
+}
+
+export function validateRacket(marker, markers = [], excludedId = null) {
+  if (marker.markerType !== 'racket' && marker.markerType !== 'infrastructure' && !isFortifications(marker) && !isStronghold(marker)) return null;
+  const error = getDistrictAssignmentError(marker);
+  if (error) return error;
+  if (isStronghold(marker) && markers.some(existing => existing.id !== excludedId &&
+    isStronghold(existing) && existing.faction === marker.faction)) {
+    return 'This faction already has a Stronghold. Only one is allowed at a time. Edit or delete the existing Stronghold first.';
+  }
+  return null;
 }
 
 export function getInfluenceBreakdown(marker, markers) {
@@ -61,6 +72,8 @@ export function getInfluenceTotals(markers) {
   const factions = Object.keys(config.factions).map(name => ({
     name,
     rows: districtData.districts.map(district => ({ district, level: 0, markers: [], conflict: false })),
+    districtTotal: 0,
+    strongholdBonus: 0,
     total: 0,
     incomplete: false
   }));
@@ -87,6 +100,14 @@ export function getInfluenceTotals(markers) {
   }
 
   for (const faction of factions) {
+    const strongholds = markers.filter(marker => isStronghold(marker) && marker.faction === faction.name);
+    faction.strongholdBonus = strongholds.length ? 3 : 0;
+    if (strongholds.length > 1) {
+      faction.incomplete = true;
+      for (const marker of strongholds) {
+        issues.push({ marker, message: 'Duplicate Stronghold. A faction can only have one at a time; the Stronghold bonus is counted once.' });
+      }
+    }
     for (const row of faction.rows) {
       if (row.markers.length > 1) {
         row.conflict = true;
@@ -96,9 +117,10 @@ export function getInfluenceTotals(markers) {
         }
       } else if (row.markers.length === 1) {
         row.level = getInfluenceBreakdown(row.markers[0], markers).total;
-        faction.total += row.level;
+        faction.districtTotal += row.level;
       }
     }
+    faction.total = faction.districtTotal + faction.strongholdBonus;
   }
   return { factions, issues };
 }
