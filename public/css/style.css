@@ -1062,7 +1062,8 @@ body {
   line-height: 1.5;
 }
 
-#influence-modal .modal-content {
+#influence-modal .modal-content,
+#infra-modal .modal-content {
   max-height: 90vh;
   overflow-y: auto;
 }

@@ -93,8 +93,8 @@ exports.handler = async (event, context) => {
       const payload = JSON.parse(event.body);
       const { x, y, title, description, faction, markerType, influenceLevel, districtId } = payload;
       const markers = await getMarkers();
-      const { validateInfluence } = await import('../../public/js/influence.mjs');
-      const error = validateInfluence(payload, markers);
+      const { validateInfluence, validateRacket } = await import('../../public/js/influence.mjs');
+      const error = validateInfluence(payload, markers) || validateRacket(payload);
       if (error) return { statusCode: 400, headers, body: JSON.stringify({ error }) };
 
       const newMarker = {

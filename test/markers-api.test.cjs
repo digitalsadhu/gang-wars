@@ -113,3 +113,37 @@ test('creating a gang still works without influence fields', async t => {
   assert.equal(stored()[0].title, 'William');
   assert.equal(stored()[0].districtId, undefined);
 });
+
+test('creating Fortifications saves its district without changing the base influence', async t => {
+  // Given a faction has two base influence in the district
+  const stored = mockStorage(t, [{ ...influence({ influenceLevel: 2 }), id: 'existing' }]);
+  // When matching Fortifications is created
+  const response = await create(event('POST', { title: 'Fortifications', markerType: 'racket', districtId: 1, faction, x: 20, y: 30 }));
+  // Then the racket assignment is saved and the stored base stays at two
+  assert.equal(response.statusCode, 201);
+  assert.equal(stored()[1].districtId, 1);
+  assert.equal(stored()[1].markerType, 'racket');
+  assert.equal(stored()[0].influenceLevel, 2);
+});
+
+test('Fortifications cannot be saved without a district', async t => {
+  // Given empty campaign storage
+  const stored = mockStorage(t, []);
+  // When a client tries to save unassigned Fortifications
+  const response = await create(event('POST', { title: 'Fortifications', markerType: 'racket', faction }));
+  // Then the assignment is required by the API as well as the form
+  assert.equal(response.statusCode, 400);
+  assert.match(JSON.parse(response.body).error, /Select a district/);
+  assert.deepEqual(stored(), []);
+});
+
+test('legacy Fortifications can be assigned a district through an update', async t => {
+  // Given an older racket without a district
+  const stored = mockStorage(t, [{ id: 'existing', title: 'Fortifications', faction }]);
+  // When its district is confirmed
+  const response = await update(event('PUT', { districtId: 3, markerType: 'racket' }));
+  // Then the racket retains its identity and gains the assignment
+  assert.equal(response.statusCode, 200);
+  assert.equal(stored()[0].districtId, 3);
+  assert.equal(stored()[0].id, 'existing');
+});

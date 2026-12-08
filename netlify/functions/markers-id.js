@@ -72,8 +72,8 @@ exports.handler = async (event, context) => {
 
       const updates = JSON.parse(event.body);
       const updatedMarker = { ...markers[index], ...updates, id };
-      const { validateInfluence } = await import('../../public/js/influence.mjs');
-      const error = validateInfluence(updatedMarker, markers, id);
+      const { validateInfluence, validateRacket } = await import('../../public/js/influence.mjs');
+      const error = validateInfluence(updatedMarker, markers, id) || validateRacket(updatedMarker);
       if (error) return { statusCode: 400, headers, body: JSON.stringify({ error }) };
       markers[index] = updatedMarker;
       await saveMarkers(markers);

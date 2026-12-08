@@ -1,5 +1,5 @@
 // Vespator Star Map Application
-import { isInfluence, getInfluenceLevel, getInfluenceTotals, validateInfluence } from './influence.mjs';
+import { isInfluence, getInfluenceLevel, getInfluenceBreakdown, getInfluenceTotals, validateInfluence, validateRacket } from './influence.mjs';
 
 const IMAGE_PATH = '/images/hive-city.jpg';  // Now served from public/images/
 
@@ -1153,7 +1153,7 @@ function renderMarkers() {
     let icon;
     if (isPwr) {
       // Influence marker - show the influence level number
-      const influenceLevel = getInfluenceLevel(marker);
+      const influenceLevel = getInfluenceBreakdown(marker, markers).total;
       icon = L.divIcon({
         className: 'custom-marker influence-marker',
         html: `<div class="influence-number" style="background: ${colors.background}; border-color: ${colors.border};">${influenceLevel}</div>`,
@@ -1245,12 +1245,13 @@ function createPopupContent(marker) {
   const factionBadge = faction ? `<span class="popup-faction" style="background: ${colors.background};">${escapeHtml(faction)}</span>` : '';
 
   if (isPwr) {
-    const influenceLevel = getInfluenceLevel(marker);
+    const { base, fortifications, total } = getInfluenceBreakdown(marker, markers);
     const district = districtsData?.find(district => district.id === marker.districtId);
     return `
-      <div class="popup-title">Influence Level ${influenceLevel}</div>
+      <div class="popup-title">Influence Level ${total}</div>
       ${factionBadge}
       <div class="popup-description">${district ? escapeHtml(district.name) : 'District not assigned — excluded from totals'}</div>
+      <div class="popup-description">Base influence: ${base}${fortifications ? ' + 1 Fortifications (maximum 4)' : ''}</div>
       <div class="popup-description influence-description">${INFLUENCE_DESCRIPTION.replace(/\n/g, '<br>')}</div>
       ${editButton}
     `;
@@ -1258,9 +1259,11 @@ function createPopupContent(marker) {
 
   if (isInfra) {
     const rule = getRacketDescription(marker.title);
+    const district = districtsData?.find(district => district.id === marker.districtId);
     return `
       <div class="popup-title">${escapeHtml(marker.title)}</div>
       ${factionBadge}
+      <div class="popup-description">${district ? escapeHtml(district.name) : 'District not assigned'}</div>
       ${rule ? `<div class="popup-rule">${rule}</div>` : ''}
       ${editButton}
     `;
@@ -1478,7 +1481,9 @@ function setupEventListeners() {
     const button = event.target.closest('[data-edit-influence]');
     if (!button || !isAuthenticated) return;
     document.getElementById('influence-totals-modal').close();
-    openInfluenceModal(button.dataset.editInfluence);
+    const marker = markers.find(marker => marker.id === button.dataset.editInfluence);
+    if (marker && isInfluence(marker)) openInfluenceModal(marker.id);
+    else if (marker) openInfraModal(marker.id);
   });
   document.getElementById('influence-form').addEventListener('submit', handleInfluenceSubmit);
   document.getElementById('influence-cancel-btn').addEventListener('click', closeInfluenceModal);
@@ -1780,6 +1785,12 @@ function openInfraModal(markerId = null, x = null, y = null) {
   const deleteBtn = document.getElementById('infra-delete-btn');
 
   form.reset();
+  document.getElementById('infra-error').classList.add('hidden');
+  const districtSelect = document.getElementById('infra-district');
+  districtSelect.replaceChildren(new Option('-- Select a District --', ''));
+  for (const district of districtsData || []) {
+    districtSelect.add(new Option(district.name, district.id));
+  }
 
   if (markerId) {
     const marker = markers.find(m => m.id === markerId);
@@ -1791,6 +1802,7 @@ function openInfraModal(markerId = null, x = null, y = null) {
     document.getElementById('infra-y').value = marker.y;
     document.getElementById('infra-type').value = marker.title;
     document.getElementById('infra-faction').value = marker.faction || 'imperium';
+    districtSelect.value = marker.districtId ?? '';
     deleteBtn.classList.remove('hidden');
   } else {
     title.textContent = 'Add Racket';
@@ -1802,6 +1814,7 @@ function openInfraModal(markerId = null, x = null, y = null) {
 
   updateInfraRuleDisplay();
   modal.classList.remove('hidden');
+  districtSelect.focus();
 }
 
 function closeInfraModal() {
@@ -1818,8 +1831,20 @@ async function handleInfraSubmit(e) {
     y: parseFloat(document.getElementById('infra-y').value),
     title: document.getElementById('infra-type').value,
     faction: document.getElementById('infra-faction').value,
+    districtId: Number(document.getElementById('infra-district').value),
     markerType: 'racket'
   };
+
+  const errorDiv = document.getElementById('infra-error');
+  const validationError = validateRacket(data);
+  if (validationError) {
+    errorDiv.textContent = validationError;
+    errorDiv.classList.remove('hidden');
+    return;
+  }
+  errorDiv.classList.add('hidden');
+  const saveButton = e.submitter || document.querySelector('#infra-form [type="submit"]');
+  saveButton.disabled = true;
 
   try {
     const url = id ? `/api/markers/${id}` : '/api/markers';
@@ -1839,10 +1864,18 @@ async function handleInfraSubmit(e) {
       return;
     }
 
+    if (!response.ok) {
+      const result = await response.json();
+      throw new Error(result.error || 'Failed to save racket. Please try again.');
+    }
     await loadMarkers();
     closeInfraModal();
   } catch (error) {
     console.error('Failed to save racket:', error);
+    errorDiv.textContent = error.message;
+    errorDiv.classList.remove('hidden');
+  } finally {
+    saveButton.disabled = false;
   }
 }
 
@@ -1864,10 +1897,14 @@ async function handleInfraDelete() {
       return;
     }
 
+    if (!response.ok) throw new Error('Failed to delete racket. Please try again.');
     await loadMarkers();
     closeInfraModal();
   } catch (error) {
     console.error('Failed to delete racket:', error);
+    const errorDiv = document.getElementById('infra-error');
+    errorDiv.textContent = error.message;
+    errorDiv.classList.remove('hidden');
   }
 }
 
